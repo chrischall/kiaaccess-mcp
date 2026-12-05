@@ -7,11 +7,11 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createTestHarness, parseToolResult } from '@chrischall/mcp-utils/test';
+import { callConfirmed, confirmPreview, createTestHarness, parseToolResult, textOf } from '@chrischall/mcp-utils/test';
 import type { TestHarness } from '@chrischall/mcp-utils/test';
 import type { KiaSessionClient } from '../src/tools/session.js';
 import { maskAccountId, registerSessionTools } from '../src/tools/session.js';
-import { callConfirmed, previewOf, requestConfirmation } from './confirm-helpers.js';
+import { previewOf } from './confirm-helpers.js';
 
 // --- fixtures (deliberate fakes) -------------------------------------------
 
@@ -80,10 +80,6 @@ async function mount(): Promise<void> {
   harness = await createTestHarness((server) =>
     registerSessionTools(server, stub as unknown as KiaSessionClient),
   );
-}
-
-function textOf(result: { content: unknown }): string {
-  return (result.content as { text: string }[])[0].text;
 }
 
 beforeEach(() => {
@@ -199,8 +195,8 @@ describe('kia_session_status', () => {
 describe('kia_start_login', () => {
   it('phase 1 makes NO network call and previews what would be sent', async () => {
     await mount();
-    const phaseOne = await requestConfirmation(harness, 'kia_start_login');
-    const data = phaseOne.preview;
+    const phaseOne = await confirmPreview(harness, 'kia_start_login');
+    const data = phaseOne.preview as Record<string, unknown>;
     expect(phaseOne.action).toBe('session.start_login');
     expect(data.method).toBe('POST');
     expect(String(data.endpoint)).toContain('authUser');
@@ -370,7 +366,7 @@ describe('kia_forget_session', () => {
 
   it('refuses a token minted before the session state changed, deleting nothing', async () => {
     await mount();
-    const { confirmToken } = await requestConfirmation(harness, 'kia_forget_session');
+    const { confirmToken } = await confirmPreview(harness, 'kia_forget_session');
     // The stored session disappears between the preview and the confirmed call.
     stub.describeConfig.mockReturnValue({
       accountId: ACCOUNT,

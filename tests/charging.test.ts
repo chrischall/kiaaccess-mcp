@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createTestHarness, parseToolResult } from '@chrischall/mcp-utils/test';
+import { callConfirmed, confirmPreview, createTestHarness, parseToolResult } from '@chrischall/mcp-utils/test';
 import type { TestHarness } from '@chrischall/mcp-utils/test';
 import type {
   KiaChargeTarget,
@@ -11,7 +11,7 @@ import type {
 import { diffIgnoringSyncDate } from '../src/client.js';
 import { COMMAND_SPECS } from '../src/protocol.js';
 import { registerChargingTools } from '../src/tools/charging.js';
-import { callConfirmed, previewOf, requestConfirmation } from './confirm-helpers.js';
+import { previewOf } from './confirm-helpers.js';
 
 /**
  * The write-mode gate lives in ONE place (`src/tools/commands.ts`). Mocking it
@@ -86,6 +86,7 @@ function makeClient(targetReads: KiaChargeTarget[][] = []) {
           elapsedMs: 0,
           snapshot,
           changedFields: diffIgnoringSyncDate(opts.baseline, snapshot),
+          cancelled: false,
         };
       },
     ),
@@ -420,7 +421,7 @@ describe('kia_set_charge_limits', () => {
   it('refuses a token minted for different targets as DRAFT_CHANGED, sending nothing', async () => {
     const stub = makeClient();
     harness = await harnessFor(stub);
-    const { confirmToken } = await requestConfirmation(harness, 'kia_set_charge_limits', { vehicle_key: VIN_KEY, targets });
+    const { confirmToken } = await confirmPreview(harness, 'kia_set_charge_limits', { vehicle_key: VIN_KEY, targets });
     const result = await harness.callTool('kia_set_charge_limits', {
       vehicle_key: VIN_KEY,
       targets: [{ plugType: 0, targetSOClevel: 60 }],

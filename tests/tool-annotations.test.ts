@@ -10,7 +10,7 @@
  */
 
 import { afterEach, describe, expect, it } from 'vitest';
-import { createTestHarness } from '@chrischall/mcp-utils/test';
+import { annotationProblems, listRegisteredTools, type ListedTool } from '@chrischall/mcp-utils/test';
 import type { KiaClient } from '../src/client.js';
 import { TOOL_REGISTRARS } from '../src/registrars.js';
 
@@ -22,6 +22,11 @@ afterEach(() => {
   else process.env.KIA_WRITE_MODE = originalWriteMode;
 });
 
+async function served(): Promise<ListedTool[]> {
+  process.env.KIA_WRITE_MODE = 'all';
+  return listRegisteredTools(TOOL_REGISTRARS.map((register) => (server) => register(server, stubClient)));
+}
+
 interface Ann {
   readOnlyHint?: unknown;
   destructiveHint?: unknown;
@@ -29,16 +34,7 @@ interface Ann {
 }
 
 async function servedAnnotations(): Promise<Record<string, Ann | undefined>> {
-  process.env.KIA_WRITE_MODE = 'all';
-  const harness = await createTestHarness(async (server) => {
-    for (const register of TOOL_REGISTRARS) await register(server, stubClient);
-  });
-  try {
-    const { tools } = await harness.client.listTools();
-    return Object.fromEntries(tools.map((t) => [t.name, t.annotations as Ann | undefined]));
-  } finally {
-    await harness.close();
-  }
+  return Object.fromEntries((await served()).map((t) => [t.name, t.annotations as Ann | undefined]));
 }
 
 describe('every tool declares what it is', () => {
@@ -46,25 +42,8 @@ describe('every tool declares what it is', () => {
     expect(Object.keys(await servedAnnotations())).toHaveLength(18);
   });
 
-  it('sets an explicit boolean readOnlyHint and openWorldHint on all of them', async () => {
-    const missing = Object.entries(await servedAnnotations())
-      .filter(([, a]) => typeof a?.readOnlyHint !== 'boolean' || typeof a?.openWorldHint !== 'boolean')
-      .map(([name]) => name);
-    expect(missing).toEqual([]);
-  });
-
-  it('sets an explicit boolean destructiveHint on every write', async () => {
-    const undeclared = Object.entries(await servedAnnotations())
-      .filter(([, a]) => a?.readOnlyHint === false && typeof a?.destructiveHint !== 'boolean')
-      .map(([name]) => name);
-    expect(undeclared).toEqual([]);
-  });
-
-  it('never lets a read claim to be destructive', async () => {
-    const contradictory = Object.entries(await servedAnnotations())
-      .filter(([, a]) => a?.readOnlyHint === true && a?.destructiveHint === true)
-      .map(([name]) => name);
-    expect(contradictory).toEqual([]);
+  it('passes the fleet annotation rules (explicit boolean hints, destructive declared on writes, no destructive reads)', async () => {
+    expect(annotationProblems(await served())).toEqual([]);
   });
 
   it('holds the destructive set to the tools with no inverse', async () => {

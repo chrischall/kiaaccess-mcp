@@ -1,7 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { textResult, withCallSignal } from '@chrischall/mcp-utils';
-import { createTestHarness, parseToolResult } from '@chrischall/mcp-utils/test';
-import type { CallToolResult } from '@modelcontextprotocol/server';
+import {
+  callConfirmed,
+  confirmPreview,
+  createTestHarness,
+  parseToolResult,
+  restoreEnvAfterEach,
+  textOf,
+} from '@chrischall/mcp-utils/test';
 import type {
   KiaCommandResult,
   KiaVehicleInfo,
@@ -13,14 +19,10 @@ import {
   getKiaWriteMode,
   registerCommandsTools,
 } from '../src/tools/commands.js';
+import type { CallToolResult } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { KiaRequestTimeoutError } from '../src/protocol.js';
-import {
-  callConfirmed,
-  previewOf,
-  requestConfirmation,
-  snapshotConfirmEnv,
-} from './confirm-helpers.js';
+import { previewOf } from './confirm-helpers.js';
 
 // Obvious fakes only — no real vin, vehicle key, sid or coordinates anywhere.
 const VIN_KEY = 'FAKE-VEHICLE-KEY';
@@ -111,20 +113,14 @@ async function harnessFor(client: KiaCommandsClient) {
   return createTestHarness((server) => registerCommandsTools(server, client));
 }
 
-function textOf(result: CallToolResult): string {
-  return result.content.map((block) => ('text' in block ? block.text : '')).join('\n');
-}
-
 const originalWriteMode = process.env.KIA_WRITE_MODE;
-let restoreConfirmEnv: () => void;
+restoreEnvAfterEach();
 
 beforeEach(() => {
   process.env.KIA_WRITE_MODE = 'all';
-  restoreConfirmEnv = snapshotConfirmEnv();
 });
 
 afterEach(() => {
-  restoreConfirmEnv();
   if (originalWriteMode === undefined) delete process.env.KIA_WRITE_MODE;
   else process.env.KIA_WRITE_MODE = originalWriteMode;
   vi.restoreAllMocks();
@@ -242,7 +238,8 @@ describe('confirmation gate', () => {
   ])('%s phase 1 makes NO call and previews the request with a token', async (name, method, path) => {
     const { client, spies } = makeClient();
     const harness = await harnessFor(client);
-    const { preview, action } = await requestConfirmation(harness, name, { vehicle_key: VIN_KEY });
+    const { preview: raw, action } = await confirmPreview(harness, name, { vehicle_key: VIN_KEY });
+    const preview = raw as Record<string, unknown>;
 
     expect(action).toMatch(/^(vehicle|climate)\./);
     expect(preview.method).toBe(method);
@@ -288,7 +285,7 @@ describe('confirmation gate', () => {
   it('refuses a replayed token as TOKEN_REUSED and does not send again', async () => {
     const { client, spies } = makeClient();
     const harness = await harnessFor(client);
-    const { confirmToken } = await requestConfirmation(harness, 'kia_lock_doors', { vehicle_key: VIN_KEY });
+    const { confirmToken } = await confirmPreview(harness, 'kia_lock_doors', { vehicle_key: VIN_KEY });
     await harness.callTool('kia_lock_doors', { vehicle_key: VIN_KEY, confirmToken });
     expect(spies.lockDoors).toHaveBeenCalledTimes(1);
 
@@ -302,7 +299,7 @@ describe('confirmation gate', () => {
   it('refuses a token whose arguments changed as DRAFT_CHANGED and sends nothing', async () => {
     const { client, spies } = makeClient();
     const harness = await harnessFor(client);
-    const { confirmToken } = await requestConfirmation(harness, 'kia_start_climate', {
+    const { confirmToken } = await confirmPreview(harness, 'kia_start_climate', {
       vehicle_key: VIN_KEY,
       temperature: 68,
     });
@@ -323,7 +320,7 @@ describe('confirmation gate', () => {
   it('binds arguments outside the request too: a changed waitSeconds is DRAFT_CHANGED', async () => {
     const { client, spies } = makeClient();
     const harness = await harnessFor(client);
-    const { confirmToken } = await requestConfirmation(harness, 'kia_lock_doors', {
+    const { confirmToken } = await confirmPreview(harness, 'kia_lock_doors', {
       vehicle_key: VIN_KEY,
       waitSeconds: 0,
     });

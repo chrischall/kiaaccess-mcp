@@ -396,7 +396,7 @@ describe('kia_vehicle_status', () => {
       }),
     );
 
-    const payload = parseToolResult<{ climate: { seats: { note: string } } }>(
+    const payload = parseToolResult<{ climate: { seats: { note: string; positions: unknown } } }>(
       await harness.callTool('kia_vehicle_status', { vehicle_key: KEY }),
     );
 
