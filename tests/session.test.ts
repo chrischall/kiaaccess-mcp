@@ -28,11 +28,25 @@ function record(overrides: Partial<KiaStoredSession> = {}): KiaStoredSession {
 describe('sessionFilePath', () => {
   afterEach(() => {
     delete process.env.KIA_SESSION_FILE;
+    delete process.env.MCP_DATA_DIR;
   });
 
   it('defaults to ~/.kiaaccess-mcp/session.json', () => {
     delete process.env.KIA_SESSION_FILE;
     expect(sessionFilePath()).toMatch(/\.kiaaccess-mcp\/session\.json$/);
+  });
+
+  it('lives under MCP_DATA_DIR when the host provides one, so the remember-me token survives a restart', () => {
+    delete process.env.KIA_SESSION_FILE;
+    process.env.MCP_DATA_DIR = '/data/registration';
+    expect(sessionFilePath()).toBe('/data/registration/.kiaaccess-mcp/session.json');
+  });
+
+  it('ignores an unexpanded ${MCP_DATA_DIR} placeholder and falls back to the home directory', () => {
+    delete process.env.KIA_SESSION_FILE;
+    process.env.MCP_DATA_DIR = '${MCP_DATA_DIR}';
+    expect(sessionFilePath()).toMatch(/\.kiaaccess-mcp\/session\.json$/);
+    expect(sessionFilePath()).not.toContain('${');
   });
 
   it('honours KIA_SESSION_FILE', () => {
