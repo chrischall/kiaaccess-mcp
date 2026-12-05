@@ -16,12 +16,12 @@
  *    after a re-login.
  */
 
-const DOMAIN = 'home';
+import { mintMeta, type MintIntent } from '@chrischall/mcp-utils/mint';
 
-type Intent = 'lookup' | 'turn-on-off' | 'change' | 'other';
+const homeMeta = mintMeta('home');
 
-function meta(intent: Intent, aliases?: string[]) {
-  return { mint: { domain: DOMAIN, intent, ...(aliases ? { aliases } : {}) } };
+function meta(intent: MintIntent, aliases?: string[]) {
+  return homeMeta(intent, { aliases });
 }
 
 /** Sign-in plumbing and session bookkeeping. */

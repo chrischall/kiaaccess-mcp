@@ -22,6 +22,7 @@
 
 import {
   McpToolError,
+  isRecord,
   minifiedResult,
   toolAnnotations,
 } from '@chrischall/mcp-utils';
@@ -98,10 +99,6 @@ async function readVehicleInfo(client: KiaClient, vehicleKey: string): Promise<K
     });
   }
   return info;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /**

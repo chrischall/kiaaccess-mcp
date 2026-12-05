@@ -24,6 +24,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   McpToolError,
+  isRecord,
   loadDotenvSafely,
   readEnvVar,
   reportProgress,
@@ -243,10 +244,6 @@ export function buildStartClimateBody(opts: StartClimateOptions = {}): unknown {
  * *every* command report success.
  */
 export const CHANGE_DETECTION_EXCLUDED_KEYS: readonly string[] = ['syncDate'];
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function collectDiff(before: unknown, after: unknown, path: string, out: string[]): void {
   if (isRecord(before) && isRecord(after)) {
