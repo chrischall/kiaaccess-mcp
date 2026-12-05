@@ -5,7 +5,7 @@
     "version": "2.1.0"
   },
   "owner": {
-    "name": "Chris Chall",
+    "name": "Chris Hall",
     "url": "https://github.com/chrischall"
   },
   "plugins": [
@@ -15,7 +15,7 @@
       "description": "Vehicle status, location, odometer, EV charge state, and confirmation-gated door, climate, and charging commands",
       "version": "2.1.0",
       "author": {
-        "name": "Chris Chall"
+        "name": "Chris Hall"
       },
       "homepage": "https://github.com/chrischall/kiaaccess-mcp",
       "license": "MIT",

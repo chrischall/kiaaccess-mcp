@@ -1,5 +1,6 @@
 {
-  "manifest_version": "0.2",
+  "$schema": "https://raw.githubusercontent.com/anthropics/dxt/main/dist/mcpb-manifest.schema.json",
+  "manifest_version": "0.3",
   "name": "kiaaccess-mcp",
   "display_name": "Kia Access",
   "version": "2.1.0",
@@ -138,7 +139,7 @@
     "kia_device_id": {
       "type": "string",
       "title": "Device id",
-      "description": "Optional stable device UUID used for the app login handshake. Generated and cached under ~/.kiaaccess-mcp/ when omitted.",
+      "description": "Optional stable device UUID used for the app login handshake. Generated and cached under ~/.kiaaccess-mcp/ ($MCP_DATA_DIR/.kiaaccess-mcp/ when the host sets MCP_DATA_DIR) when omitted.",
       "required": false
     },
     "kia_rmtoken": {
@@ -157,7 +158,7 @@
     "kia_session_file": {
       "type": "string",
       "title": "Session file",
-      "description": "Optional. Where the session store lives (default ~/.kiaaccess-mcp/session.json).",
+      "description": "Optional. Where the session store lives (default ~/.kiaaccess-mcp/session.json, or $MCP_DATA_DIR/.kiaaccess-mcp/session.json when the host sets MCP_DATA_DIR).",
       "required": false
     }
   },

@@ -79,7 +79,7 @@ Missing credentials do not stop the server from booting — it starts, answers `
 
 ## The one-time MFA bootstrap
 
-Kia challenges every new device with a one-time passcode. This server bootstraps **once**, stores the resulting remember-me token (`rmtoken`) under `~/.kiaaccess-mcp/session.json`, and from then on mints fresh sessions silently — Kia does not rotate the token and does not challenge again.
+Kia challenges every new device with a one-time passcode. This server bootstraps **once**, stores the resulting remember-me token (`rmtoken`) under `~/.kiaaccess-mcp/session.json` (`$MCP_DATA_DIR/.kiaaccess-mcp/session.json` when the host sets `MCP_DATA_DIR`, as mcp-host does for a registration with a data dir), and from then on mints fresh sessions silently — Kia does not rotate the token and does not challenge again.
 
 Run it through Claude, in this order:
 

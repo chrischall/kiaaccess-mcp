@@ -128,6 +128,19 @@ describe('resolveDeviceId', () => {
     }
   });
 
+  it('persists beside the session under MCP_DATA_DIR when the host provides one', () => {
+    const dataDir = mkdtempSync(join(tmpdir(), 'kiaaccess-data-'));
+    process.env.MCP_DATA_DIR = dataDir;
+    try {
+      const id = resolveDeviceId();
+      expect(resolveDeviceId()).toBe(id);
+      expect(statSync(join(dataDir, '.kiaaccess-mcp', 'device-id')).mode & 0o777).toBe(DEVICE_FILE_MODE);
+    } finally {
+      delete process.env.MCP_DATA_DIR;
+      rmSync(dataDir, { recursive: true, force: true });
+    }
+  });
+
   it('defaults to a crypto uuid when no generator is injected', () => {
     const { fs, recorded } = fakeFs();
     const id = resolveDeviceId({ fs, homeDir: HOME });

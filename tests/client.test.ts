@@ -54,6 +54,11 @@ function stubFetch(responses: StubResponse[]): { fetchImpl: FetchLike; calls: Re
 const AUTH_OK: StubResponse = { headers: { sid: SID }, body: { status: OK } };
 
 /** A session store that never touches disk. */
+/** A `.then` fulfilment handler for a call that must reject; typed `never` so the error branch is the result type. */
+function rejected(): never {
+  throw new Error('expected the call to reject');
+}
+
 function memoryIO(initial: KiaStoredSession | null = null): KiaSessionIO & { saved: KiaStoredSession[] } {
   const saved: KiaStoredSession[] = [];
   let current = initial;
@@ -122,7 +127,7 @@ describe('deferred config error', () => {
     process.env.KIA_USERNAME = 'driver@example.test';
     const { fetchImpl } = stubFetch([]);
     const client = new KiaClient({ deviceId: DEVICE_ID, sessionIO: memoryIO(), fetchImpl });
-    const err = await client.listVehicles().catch((e: unknown) => e as Error);
+    const err = await client.listVehicles().then(rejected, (e: unknown) => e as Error);
     expect(err.message).toContain('KIA_PASSWORD');
     expect(err.message).not.toContain('KIA_USERNAME');
   });
@@ -130,7 +135,7 @@ describe('deferred config error', () => {
   it('defers the exact both-missing message and hint, not the raw requireEnvVar error', async () => {
     const client = new KiaClient({ deviceId: DEVICE_ID, sessionIO: memoryIO(), fetchImpl: stubFetch([]).fetchImpl });
     expect(client.isConfigured()).toBe(false);
-    const err = await client.listVehicles().catch((e: unknown) => e as McpToolError);
+    const err = await client.listVehicles().then(rejected, (e: unknown) => e as McpToolError);
     expect(err).toBeInstanceOf(McpToolError);
     expect(err.message).toBe('kiaaccess-mcp is not configured: KIA_USERNAME and KIA_PASSWORD are not set.');
     expect(err.message).not.toContain('Missing required environment variable');
@@ -140,14 +145,14 @@ describe('deferred config error', () => {
   it('defers the exact one-missing message (singular) for each credential', async () => {
     process.env.KIA_USERNAME = 'driver@example.test';
     const noPassword = new KiaClient({ deviceId: DEVICE_ID, sessionIO: memoryIO(), fetchImpl: stubFetch([]).fetchImpl });
-    expect((await noPassword.listVehicles().catch((e: unknown) => e as Error)).message).toBe(
+    expect((await noPassword.listVehicles().then(rejected, (e: unknown) => e as Error)).message).toBe(
       'kiaaccess-mcp is not configured: KIA_PASSWORD is not set.',
     );
 
     delete process.env.KIA_USERNAME;
     process.env.KIA_PASSWORD = 'fake-password';
     const noUsername = new KiaClient({ deviceId: DEVICE_ID, sessionIO: memoryIO(), fetchImpl: stubFetch([]).fetchImpl });
-    expect((await noUsername.listVehicles().catch((e: unknown) => e as Error)).message).toBe(
+    expect((await noUsername.listVehicles().then(rejected, (e: unknown) => e as Error)).message).toBe(
       'kiaaccess-mcp is not configured: KIA_USERNAME is not set.',
     );
   });
@@ -533,7 +538,7 @@ describe('reads', () => {
     ]);
     const err = await makeClient(fetchImpl)
       .listVehicles()
-      .catch((e: unknown) => e as KiaApiError);
+      .then(rejected, (e: unknown) => e as KiaApiError);
     expect(err).toBeInstanceOf(KiaApiError);
     expect(err.errorCode).toBe(9200);
   });
@@ -1197,7 +1202,7 @@ describe('MFA bootstrap through the client', () => {
 
     // The stored record is gone, but the host still supplies a token: the
     // next call must see it rather than demand a fresh MFA bootstrap.
-    expect(io.load()).toBeNull();
+    expect(io.load('driver@example.test')).toBeNull();
     expect(client.hasSession()).toBe(true);
     await client.listVehicles();
     expect(calls[0].init.headers.rmtoken).toBe('fake-rmtoken-from-env');
@@ -1290,7 +1295,7 @@ describe('stored session device binding', () => {
     const { fetchImpl, calls } = stubFetch([]);
     const client = storeClient(fetchImpl, stored('OTHER-DEVICE-ID'), DEVICE_ID);
     expect(client.hasSession()).toBe(false);
-    const err = await client.listVehicles().catch((e: unknown) => e as Error);
+    const err = await client.listVehicles().then(rejected, (e: unknown) => e as Error);
     expect(err.message).toMatch(/different device/i);
     expect(err.message).toContain('KIA_DEVICE_ID');
     expect(err.message).not.toContain('OTHER-DEVICE-ID');

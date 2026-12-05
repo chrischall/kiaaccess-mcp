@@ -16,10 +16,7 @@
  *     replay.
  */
 
-import { homedir } from 'node:os';
-import { join } from 'node:path';
-import { readEnvVar } from '@chrischall/mcp-utils';
-import { SessionStore, TokenManager } from '@chrischall/mcp-utils/session';
+import { SessionStore, TokenManager, resolveStateFile } from '@chrischall/mcp-utils/session';
 import { DEVICE_DIR_NAME } from './device.js';
 
 /** What we persist between runs. Never includes the password or a `sid`. */
@@ -34,9 +31,14 @@ export interface KiaStoredSession extends Record<string, unknown> {
   updatedAt: string;
 }
 
-/** Where the session store lives. `KIA_SESSION_FILE` overrides it (tests do). */
+/**
+ * Where the session store lives. `KIA_SESSION_FILE` overrides it (tests do);
+ * otherwise `<MCP_DATA_DIR or home>/.kiaaccess-mcp/session.json`, so on
+ * mcp-host the remember-me token lands on the registration's data volume and
+ * survives a restart.
+ */
 export function sessionFilePath(): string {
-  return readEnvVar('KIA_SESSION_FILE') ?? join(homedir(), DEVICE_DIR_NAME, 'session.json');
+  return resolveStateFile({ envVar: 'KIA_SESSION_FILE', subdir: DEVICE_DIR_NAME, fileName: 'session.json' });
 }
 
 const normalizeAccountId = (key: string): string => key.trim().toLowerCase();

@@ -4,7 +4,7 @@
   "version": "2.1.0",
   "description": "Kia Access vehicle tools for Claude — status, location, doors, climate, and charging via MCP",
   "author": {
-    "name": "Chris Chall"
+    "name": "Chris Hall"
   },
   "homepage": "https://github.com/chrischall/kiaaccess-mcp",
   "repository": "https://github.com/chrischall/kiaaccess-mcp",

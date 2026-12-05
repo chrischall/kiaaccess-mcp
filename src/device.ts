@@ -5,7 +5,7 @@
  * this "install", and the `rmtoken` minted during the MFA bootstrap is tied to
  * it. A device id that changes between runs would force a fresh MFA challenge
  * every time, so it is generated once and persisted under `~/.kiaaccess-mcp/`
- * with the same hardened perms the session store uses (0600 file, 0700 dir).
+ * (`$MCP_DATA_DIR/.kiaaccess-mcp/` when the host sets one) with the same hardened perms the session store uses (0600 file, 0700 dir).
  *
  * Everything is injectable ({@link ResolveDeviceIdOptions}) so tests never touch
  * the real filesystem, and nothing here runs at module load — a sandboxed
@@ -15,11 +15,11 @@
 
 import { randomUUID } from 'node:crypto';
 import * as nodeFs from 'node:fs';
-import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { readEnvVar } from '@chrischall/mcp-utils';
+import { resolveStateDir } from '@chrischall/mcp-utils/session';
 
-/** Directory under the user's home that holds the device id (and session). */
+/** Directory under the state base (`MCP_DATA_DIR`, else home) holding the device id (and session). */
 export const DEVICE_DIR_NAME = '.kiaaccess-mcp';
 /** File within {@link DEVICE_DIR_NAME} holding the raw uuid. */
 export const DEVICE_FILE_NAME = 'device-id';
@@ -50,7 +50,11 @@ export const defaultDeviceIdFs: DeviceIdFs = {
 export interface ResolveDeviceIdOptions {
   /** Filesystem seam (defaults to `node:fs`). */
   fs?: DeviceIdFs;
-  /** Home directory (defaults to `os.homedir()`). */
+  /**
+   * Base state directory the `.kiaaccess-mcp` dir lives in (defaults to
+   * mcp-utils' `resolveStateDir()`: `MCP_DATA_DIR`, else the home directory —
+   * the same base as the session store, which must sit beside it).
+   */
   homeDir?: string;
   /** UUID generator (defaults to `crypto.randomUUID()`, uppercased like the app). */
   generate?: () => string;
@@ -75,7 +79,7 @@ export function resolveDeviceId(opts: ResolveDeviceIdOptions = {}): string {
   if (fromEnv) return fromEnv;
 
   const fs = opts.fs ?? defaultDeviceIdFs;
-  const home = opts.homeDir ?? homedir();
+  const home = opts.homeDir ?? resolveStateDir();
   const dir = join(home, DEVICE_DIR_NAME);
   const file = deviceIdFilePath(home);
 
