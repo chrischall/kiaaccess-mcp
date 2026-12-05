@@ -1,5 +1,6 @@
 {
-  "manifest_version": "0.2",
+  "$schema": "https://raw.githubusercontent.com/anthropics/dxt/main/dist/mcpb-manifest.schema.json",
+  "manifest_version": "0.3",
   "name": "kiaaccess-mcp",
   "display_name": "Kia Access",
   "version": "2.1.0",
