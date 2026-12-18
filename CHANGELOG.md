@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.2.0](https://github.com/chrischall/kiaaccess-mcp/compare/v2.1.0...v2.2.0) (2026-12-18)
+
+
+### Features
+
+* answer "is the car locked, and is anything on?" for every car with a brief view ([#173](https://github.com/chrischall/kiaaccess-mcp/issues/173)) ([cb7eb72](https://github.com/chrischall/kiaaccess-mcp/commit/cb7eb723354c6c6d0e45a828e0f01201b65adc73))
+
+
+### Bug Fixes
+
+* adopt mcp-utils 3.13 shared kit (brief view, mint hints, bridge port) ([#170](https://github.com/chrischall/kiaaccess-mcp/issues/170)) ([10458c5](https://github.com/chrischall/kiaaccess-mcp/commit/10458c59ee195d4237fb64a3c73aec2670c276b9))
+* **deps:** bump @chrischall/mcp-utils ([#162](https://github.com/chrischall/kiaaccess-mcp/issues/162)) ([26bff64](https://github.com/chrischall/kiaaccess-mcp/commit/26bff640ffc579ec2ecd6acc3e37a2a16917c60c))
+* **deps:** bump cross-spawn ([#169](https://github.com/chrischall/kiaaccess-mcp/issues/169)) ([2f952b6](https://github.com/chrischall/kiaaccess-mcp/commit/2f952b63e84fcdde4f450c33ec9efb3711e2398c))
+* **deps:** bump the production-dependencies group across 1 directory with 2 updates ([#172](https://github.com/chrischall/kiaaccess-mcp/issues/172)) ([8b0da33](https://github.com/chrischall/kiaaccess-mcp/commit/8b0da33a6b953d878a87473c1146e2f01f20bc7f))
+* **deps:** bump the production-dependencies group with 2 updates ([#164](https://github.com/chrischall/kiaaccess-mcp/issues/164)) ([c5f8866](https://github.com/chrischall/kiaaccess-mcp/commit/c5f8866a827c0088efc9b55be1745d594e4afc83))
+
 ## [2.1.0](https://github.com/chrischall/kiaaccess-mcp/compare/v2.0.1...v2.1.0) (2026-11-04)
 
 
