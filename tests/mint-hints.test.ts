@@ -5,15 +5,15 @@
  *
  * What this asserts is the contract's reviewer rules, not just this server's
  * table: every tool but the healthcheck is in the `home` group with a valid
- * intent; nothing is canonical (a car answers no "what's new / due / on"
- * question, so it ships lookup and write hints only); aliases are short,
+ * intent; exactly one read is canonical, the cached status for "what is on or
+ * off now" (a car answers no "what's new / due / on" question); aliases are short,
  * lowercase spoken words; and no tool names a `subject` (vehicle keys are
  * session-scoped and cannot be listed at start without a sign-in — see
  * src/tools/hints.ts).
  */
 
 import { afterEach, describe, expect, it } from 'vitest';
-import { expectMintHintContract, listRegisteredTools, mintHintReport, type ListedTool } from '@chrischall/mcp-utils/test';
+import { expectCanonicalReadContract, expectMintHintContract, listRegisteredTools, mintHintReport, type ListedTool } from '@chrischall/mcp-utils/test';
 import type { KiaClient } from '../src/client.js';
 import { TOOL_REGISTRARS } from '../src/registrars.js';
 
@@ -41,7 +41,7 @@ const EXPECTED_INTENT: Record<string, string> = {
   kia_verify_otp: 'other',
   kia_forget_session: 'other',
   kia_list_vehicles: 'lookup',
-  kia_vehicle_status: 'lookup',
+  kia_vehicle_status: 'whats-status',
   kia_vehicle_location: 'lookup',
   kia_charge_targets: 'lookup',
   kia_refresh_status: 'other',
@@ -70,14 +70,16 @@ describe('_meta.mint context-group hints', () => {
     expect(actual).toEqual(EXPECTED_INTENT);
   });
 
-  it('marks nothing canonical: a car answers no what’s-new / what’s-due / what’s-on question', async () => {
+  it('marks one canonical read, the cached status, and answers no what’s-new / what’s-due / what’s-on question', async () => {
     const tools = await served();
-    for (const t of tools) {
-      const m = mintOf(t);
-      expect(m?.canonical, t.name).toBeUndefined();
-      expect(['whats-new', 'whats-due', 'whats-on'], t.name).not.toContain(m?.intent);
-    }
-    expect(mintHintReport(tools, { prefix: 'kia' }).canonical).toEqual([]);
+    for (const t of tools) expect(['whats-new', 'whats-due', 'whats-on'], t.name).not.toContain(mintOf(t)?.intent);
+    expect(tools.filter((t) => mintOf(t)?.canonical).map((t) => t.name)).toEqual(['kia_vehicle_status']);
+  });
+
+  it('lets a host ask the canonical read with nothing but view: "brief"', async () => {
+    const tools = await served();
+    expectCanonicalReadContract(tools, { kia_vehicle_status: 'standing' });
+    expect(tools.find((t) => t.name === 'kia_vehicle_status')?.inputSchema?.required ?? []).toEqual([]);
   });
 
   it('names no subject and no range: vehicles cannot be listed at start without a sign-in', async () => {

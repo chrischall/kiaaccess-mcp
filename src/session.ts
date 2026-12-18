@@ -139,6 +139,9 @@ export const SID_TTL_MS = 60 * 60 * 1000;
 /** Re-mint this long before the assumed expiry so a call can't race it. */
 export const SID_REFRESH_SKEW_MS = 5 * 60 * 1000;
 
+/** Slack on {@link SidManager.withLiveSid}'s check, so the clock cannot tick into the re-mint window after it. */
+const LIVE_SID_MARGIN_MS = 1_000;
+
 /**
  * Sentinel handed to `TokenManager` as its "refresh token". Kia has no
  * OAuth-style refresh token — every renewal re-runs `prof/authUser` with the
@@ -169,15 +172,17 @@ export interface SidManagerOptions {
 export class SidManager {
   private readonly tokens: TokenManager;
   private readonly ttlMs: number;
+  private readonly skewMs: number;
   private mints = 0;
 
   constructor(opts: SidManagerOptions) {
     this.ttlMs = opts.ttlMs ?? SID_TTL_MS;
+    this.skewMs = opts.skewMs ?? SID_REFRESH_SKEW_MS;
     this.tokens = new TokenManager({
       // Seeded already-expired so the first call mints, i.e. we log in lazily
       // on first use rather than at construction.
       initial: { accessToken: '', refreshToken: SID_REFRESH_SENTINEL, expiresAt: 0 },
-      skewMs: opts.skewMs ?? SID_REFRESH_SKEW_MS,
+      skewMs: this.skewMs,
       refresh: async () => {
         const accessToken = await opts.mint();
         this.mints += 1;
@@ -230,6 +235,18 @@ export class SidManager {
     // this request was in flight, replay with theirs instead of minting again.
     if (await this.isStillCurrent(usedSid)) await this.refreshNow();
     return call(await this.getSid());
+  }
+
+  /**
+   * Run an authenticated call on the `sid` already held, and never mint one:
+   * minting is a `prof/authUser` carrying the password. `undefined` when there
+   * is no `sid` outside the re-mint window (`call` is then not run) or when
+   * `isExpired` says Kia no longer accepts it.
+   */
+  async withLiveSid<T>(call: (sid: string) => Promise<T>, isExpired: (result: T) => boolean): Promise<T | undefined> {
+    if (Date.now() + LIVE_SID_MARGIN_MS >= this.tokens.getExpiresAt() - this.skewMs) return undefined;
+    const result = await call(await this.getSid());
+    return isExpired(result) ? undefined : result;
   }
 
   private async isStillCurrent(sid: string): Promise<boolean> {

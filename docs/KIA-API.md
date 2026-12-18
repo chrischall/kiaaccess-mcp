@@ -285,6 +285,24 @@ and hosts filling it have been seen to quote the number (`"72"`), which matched
 neither branch and rejected every plain integer with "Invalid input at
 temperature". The schema accepts the quoted form and normalises it.
 
+### How old a report is, and which doors are open — NOT verified here
+
+A US capture published with the open-source `hyundai_kia_connect_api` client
+shows these beside the fields above. This server has not confirmed them against
+a live car:
+
+- **Times.** `vehicleStatusRpt.reportDate`, `vehicleStatus.dateTime`,
+  `vehicleStatus.syncDate` and `evStatus.syncDate`, each
+  `{ "utc": "YYYYMMDDhhmmss", "offset": -7 }`. In that capture `reportDate` and
+  `dateTime` were equal and `syncDate` was 26 minutes **older**, which suggests
+  the first two are the time of the read. The live check above saw the opposite
+  risk: `syncDate` advancing on every read. So the brief view of
+  `kia_vehicle_status` takes the oldest stamp, and calls a report recent only
+  when both kinds of stamp say so. If every stamp is under a minute old, all of
+  them may be the time of the read, so the age is given as unknown.
+- **Openings.** `vehicleStatus.doorStatus` is `{ frontLeft, frontRight,
+  backLeft, backRight, trunk, hood }`, each `0`, with `1` read as open.
+
 The `climate`/`heatVentSeat` fields only appear when `cmm/gvi` is called with
 `vehicleConfigReq.airTempRange: "1"` and `seatHeatCoolOption: "1"`; with those
 at `"0"` the whole `climate` object is absent.

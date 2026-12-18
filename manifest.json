@@ -53,7 +53,7 @@
     },
     {
       "name": "kia_vehicle_status",
-      "description": "Read a vehicle's cached status: doors, ignition, climate, EV battery and more"
+      "description": "Read a vehicle's cached status: doors, ignition, climate, EV battery and more, or (view: brief) what is locked, open or on for every car"
     },
     {
       "name": "kia_refresh_status",

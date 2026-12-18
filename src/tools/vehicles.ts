@@ -22,6 +22,8 @@
 
 import {
   McpToolError,
+  briefViewParam,
+  isBriefView,
   isRecord,
   minifiedResult,
   toolAnnotations,
@@ -30,6 +32,7 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { extractVehicleStatus } from '../client.js';
 import type { KiaClient, KiaSeatHeatVent, KiaVehicleInfo, KiaVehicleSummary } from '../client.js';
+import { briefVehicles } from './brief.js';
 import { VehicleKey } from './vehicle-key.js';
 import { LIST_VEHICLES_META, REFRESH_STATUS_META, VEHICLE_LOCATION_META, VEHICLE_STATUS_META } from './hints.js';
 
@@ -196,7 +199,8 @@ export function registerVehiclesTools(server: McpServer, client: KiaClient): voi
         '`heatVentType`/`heatVentLevel` encoding is UNVERIFIED, so do not tell the user a seat is heating, ' +
         'ventilating or off based on them. An absent seat block means this read carried no seat data — it does NOT ' +
         'mean the car lacks heated seats, which this server cannot currently determine. ' +
-        'Pass include_raw for the untrimmed status block (battery/EV detail, doors, tyres, …).',
+        'Pass include_raw for the untrimmed status block (battery/EV detail, doors, tyres, …). ' +
+        'Use view "brief" for what is locked, open or on, one line each for every car; that view never signs in to Kia.',
       _meta: VEHICLE_STATUS_META,
       annotations: toolAnnotations({
         title: 'Kia vehicle status',
@@ -210,9 +214,16 @@ export function registerVehiclesTools(server: McpServer, client: KiaClient): voi
           .boolean()
           .describe('Include the full vehicleStatus block as `raw` (default false).')
           .optional(),
+        view: briefViewParam(
+          ['compact'],
+          'brief = doors locked or unlocked, any open door, trunk or hood, climate and charging on or off, for every car ' +
+            '(or the one vehicle_key names), with the age of a report older than 15 minutes; include_raw does not apply. ' +
+            'It uses only a Kia session that is already live: without one it says to sign in and sends nothing.',
+        ),
       }),
     },
-    async ({ vehicle_key, include_raw }) => {
+    async ({ vehicle_key, include_raw, view }) => {
+      if (isBriefView(view)) return briefVehicles(client, vehicle_key);
       const vehicleKey = await resolveVehicleKey(client, vehicle_key);
       const info = await readVehicleInfo(client, vehicleKey);
       // Read before the guard so the "no lastVehicleInfo" path is exercised too.
