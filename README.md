@@ -151,10 +151,24 @@ Every write tool (the commands above, plus `kia_start_login` and `kia_forget_ses
 | Tool | Notes |
 |---|---|
 | `kia_list_vehicles` | Every enrolled vehicle with its `vehicleKey`, nickname, model, mileage. VINs are masked to the last 6 characters. |
-| `kia_vehicle_status` | Cached status: door lock, ignition (`ign3` — on an EV `engine` stays false), the nested `climate` block, and more with `include_raw`. Fast, but only as fresh as the last upload. |
+| `kia_vehicle_status` | Cached status: door lock, ignition (`ign3` — on an EV `engine` stays false), the nested `climate` block, and more with `include_raw`. Fast, but only as fresh as the last upload. `view: "brief"` answers what is locked, open or on instead, one line each for every car ([below](#what-is-on-or-off-now)). |
 | `kia_refresh_status` | Wakes the telematics unit for a fresh reading. Slower, draws a little power, and returns no data itself — read `kia_vehicle_status` afterwards. |
 | `kia_vehicle_location` | Last reported position plus a map link. Not a live GPS fix. |
 | `kia_charge_targets` | Target state of charge per plug type. |
+
+#### What is on or off now
+
+`kia_vehicle_status` with `view: "brief"` and nothing else answers for every car on the account: doors `locked` or `unlocked`, any door, trunk or hood that is `open`, climate `on` or `off`, and charging `on` or `off` (left out for a car that cannot charge).
+
+```
+My EV9 doors — no date — unlocked as of 3 h ago
+My EV9 climate — no date — off as of 3 h ago
+```
+
+- **It never signs in.** It runs only on a Kia session that is already live in this process. Without one it sends nothing and answers with a note that says to sign in; any other read, such as `kia_list_vehicles`, renews the session as usual.
+- **It never wakes the car.** It reads the last report Kia holds. A report older than 15 minutes puts its age on every line, and one with no time it can trust says `as of an unknown time`.
+- **Cars go by name**, never by VIN or location. Two cars with the same name also say their model, trim or colour.
+- What could not be read is an `-- error:` note, never `off` or `locked`.
 
 ### Commands
 

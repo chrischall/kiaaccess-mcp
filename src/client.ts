@@ -331,8 +331,31 @@ export interface KiaClientOptions {
   sidTtlMs?: number;
 }
 
+/**
+ * A read that may not sign in ({@link KiaReadOptions.signIn} `false`) had no
+ * session to run on. Nothing that could sign in was sent. The message is
+ * written to be shown as it is.
+ */
+export class KiaSignInRequiredError extends McpToolError {
+  constructor(message: string) {
+    super(message);
+    this.name = 'KiaSignInRequiredError';
+  }
+}
+
+/** Options every vehicle read takes. */
+export interface KiaReadOptions {
+  /**
+   * `false` runs the read on the session already live in this process, or
+   * throws {@link KiaSignInRequiredError}. The default renews a session with
+   * `prof/authUser`, which carries the password, so a refused one counts as a
+   * failed sign-in.
+   */
+  signIn?: boolean;
+}
+
 /** One outbound Kia call, as {@link KiaClient.dispatch} takes it. */
-interface KiaRequestOptions {
+interface KiaRequestOptions extends KiaReadOptions {
   method: 'GET' | 'POST';
   body?: unknown;
   /** Sent as the `vinkey` header; also enables the rotated-key recovery. */
@@ -633,16 +656,28 @@ export class KiaClient {
    * replay if the body reports an expired session. Success is NOT asserted here
    * — {@link dispatch} needs to inspect a failing body first.
    */
-  private send(path: string, opts: KiaRequestOptions): Promise<KiaRawResponse> {
-    return this.sids.withSid(
-      (sid) =>
-        sendKiaRequest(path, {
-          method: opts.method,
-          headers: buildHeaders(this.deviceId, { sid, vinkey: opts.vinKey }),
-          body: opts.body,
-          fetchImpl: this.opts.fetchImpl,
-        }),
-      (response) => isSessionExpiredStatus(statusOf(response.body)),
+  private async send(path: string, opts: KiaRequestOptions): Promise<KiaRawResponse> {
+    const call = (sid: string) =>
+      sendKiaRequest(path, {
+        method: opts.method,
+        headers: buildHeaders(this.deviceId, { sid, vinkey: opts.vinKey }),
+        body: opts.body,
+        fetchImpl: this.opts.fetchImpl,
+      });
+    const isExpired = (response: KiaRawResponse) => isSessionExpiredStatus(statusOf(response.body));
+    if (opts.signIn !== false) return this.sids.withSid(call, isExpired);
+
+    const response = await this.sids.withLiveSid(call, isExpired);
+    if (response === undefined) throw this.signInRequired();
+    return response;
+  }
+
+  /** Why a read that may not sign in cannot run, and what the person does about it. */
+  private signInRequired(): KiaSignInRequiredError {
+    return new KiaSignInRequiredError(
+      this.credentialRejection
+        ? 'Kia refused the last sign-in; check the password in the Kia app before signing in again'
+        : 'no live Kia session, and this read never signs in by itself; sign in with kia_list_vehicles first',
     );
   }
 
@@ -667,6 +702,9 @@ export class KiaClient {
     path: string,
     opts: KiaRequestOptions,
   ): Promise<{ envelope: KiaEnvelope<T>; xid: string | null }> {
+    if (opts.signIn === false && !this.hasSession()) {
+      throw new KiaSignInRequiredError('not signed in to Kia; sign in first with kia_start_login');
+    }
     // Surface the deferred config error before anything else happens.
     this.requireCredentials();
 
@@ -693,7 +731,7 @@ export class KiaClient {
     const raw = await this.send(path, { ...opts, vinKey, body: bodyFor(vinKey) });
     if (!isInvalidVehicleForSessionStatus(statusOf(raw.body))) return raw;
 
-    const fresh = await this.resolveSessionVinKey(vinKey);
+    const fresh = await this.resolveSessionVinKey(vinKey, { signIn: opts.signIn });
     if (fresh === null) return raw;
 
     // Cached under the CALLER's key rather than the one that was rejected, so
@@ -778,8 +816,8 @@ export class KiaClient {
    * The list read runs on the current `sid` and carries no `vinkey` of its own,
    * so it cannot re-enter this path.
    */
-  private async resolveSessionVinKey(rejected: string): Promise<string | null> {
-    const vehicles = await this.listVehicles();
+  private async resolveSessionVinKey(rejected: string, opts: KiaReadOptions): Promise<string | null> {
+    const vehicles = await this.listVehicles(opts);
 
     // Still listed: the key is current, so 1005 means something else entirely
     // and a replay would just fail the same way.
@@ -803,9 +841,10 @@ export class KiaClient {
    * the VIN behind each one so a key that outlives its session can still be
    * re-pointed at the right car instead of failing.
    */
-  async listVehicles(): Promise<KiaVehicleSummary[]> {
+  async listVehicles(opts?: KiaReadOptions): Promise<KiaVehicleSummary[]> {
     const envelope = await this.request<{ vehicleSummary?: KiaVehicleSummary[] }>(ENDPOINTS.vehicleList, {
       method: 'GET',
+      signIn: opts?.signIn,
     });
     const vehicles = envelope.payload?.vehicleSummary ?? [];
     this.rememberVehicleKeys(vehicles);
@@ -816,7 +855,10 @@ export class KiaClient {
    * `cmm/gvi` — the cached vehicle status. Requested with the climate-bearing
    * config flags by default; without them the whole `climate` object is absent.
    */
-  async getVehicleStatus(vinKey: string, opts?: { includeClimate?: boolean }): Promise<KiaVehicleInfo | null> {
+  async getVehicleStatus(
+    vinKey: string,
+    opts?: KiaReadOptions & { includeClimate?: boolean },
+  ): Promise<KiaVehicleInfo | null> {
     const envelope = await this.request<{ vehicleInfoList?: KiaVehicleInfo[] }>(ENDPOINTS.vehicleStatus, {
       method: 'POST',
       // This endpoint repeats the key inside its body, so the body is built from
@@ -825,6 +867,7 @@ export class KiaClient {
       // a remap is in play (see KiaRequestOptions.bodyForVinKey).
       bodyForVinKey: (key) => buildVehicleStatusBody(key, opts),
       vinKey,
+      signIn: opts?.signIn,
     });
     return envelope.payload?.vehicleInfoList?.[0] ?? null;
   }
