@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.2.1](https://github.com/chrischall/kiaaccess-mcp/compare/v2.2.0...v2.2.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **deps:** bump @chrischall/mcp-utils to 3.17.1 ([#178](https://github.com/chrischall/kiaaccess-mcp/issues/178)) ([a959b0f](https://github.com/chrischall/kiaaccess-mcp/commit/a959b0f2804ec122f6e0eb1cd51e47420ef7680a))
+* **deps:** bump @modelcontextprotocol/server from 2.5.0 to 2.6.0 in the production-dependencies group ([#175](https://github.com/chrischall/kiaaccess-mcp/issues/175)) ([2da1b51](https://github.com/chrischall/kiaaccess-mcp/commit/2da1b51b3eb9a3091fa34363a4e180b6d6d2fc2d))
+
 ## [2.2.0](https://github.com/chrischall/kiaaccess-mcp/compare/v2.1.0...v2.2.0) (2026-12-18)
 
 
